@@ -1,0 +1,44 @@
+name: Build Thaw
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: xcodebuild -version
+
+      - name: Build Thaw.app
+        run: |
+          xcodebuild \
+            -project Thaw.xcodeproj \
+            -scheme Thaw \
+            -configuration Release \
+            -derivedDataPath build \
+            -destination 'platform=macOS' \
+            -onlyUsePackageVersionsFromResolvedFile \
+            THAW_SKIP_XCODE_LINT=1 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Ad-hoc sign and package Thaw.zip
+        run: |
+          codesign --force --deep --sign - build/Build/Products/Release/Thaw.app
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/Build/Products/Release/Thaw.app \
+            Thaw.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thaw-macOS
+          path: Thaw.zip
